@@ -136,10 +136,32 @@ your leaves, or a misspelling of one, is not.
 
 ## 8. Build and run
 
-BehaviorTree.ROS2 (`behaviortree_ros2`, `btcpp_ros2_interfaces`) is not available from apt. The
-workspace needs it as source at the commit pinned in the plugin's `tools/distro-matrix/pins.env`,
-together with `orchestrator/bt_orchestrator`. It does not build on Rolling; Humble, Jazzy, Kilted
-and Lyrical are supported.
+BehaviorTree.ROS2 (`behaviortree_ros2`, `btcpp_ros2_interfaces`) is not available from apt. It does
+not build on Rolling; Humble, Jazzy, Kilted and Lyrical are supported. Keep it and
+`bt_orchestrator` in a separate underlay workspace, not in the user's workspace:
+
+1. Check whether the packages are already found (`ros2 pkg prefix behaviortree_ros2` and
+   `ros2 pkg prefix bt_orchestrator`). If so, use them.
+2. The generated leaf package holds `bt_dependencies.repos` with the pinned commit. Fetching
+   downloads code, so ask the user first, then:
+
+   ```bash
+   mkdir -p ~/bt_underlay_ws/src
+   vcs import ~/bt_underlay_ws/src < src-gen/<leaf package>/bt_dependencies.repos
+   ```
+
+   An older plugin build writes no such file; the commit is then in the plugin repository's
+   `tools/distro-matrix/pins.env`.
+3. Link the plugin repository's `orchestrator/bt_orchestrator` into `~/bt_underlay_ws/src`.
+4. Install the dependencies the underlay declares, such as BehaviorTree.CPP
+   (`ros-<distro>-behaviortree-cpp`, from apt). It needs `sudo`, so show the user what would be
+   installed (add `--simulate`) and let them run it:
+
+   ```bash
+   rosdep install --from-paths ~/bt_underlay_ws/src --ignore-src -r --rosdistro <distro>
+   ```
+
+5. Build the underlay, source it, then build the user's workspace.
 
 Build with `build_ros2_package`, then start the system and send the tree:
 
