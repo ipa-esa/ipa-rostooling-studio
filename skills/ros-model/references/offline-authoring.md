@@ -126,6 +126,10 @@ qos:
   durability:  transient_local | volatile
 ```
 
+Write `durability:` in every custom `qos:` block (any block without a preset `profile:`). The model
+default is `transient_local`, not ROS 2's `volatile`, and a subscriber generated that way receives
+nothing from volatile publishers. A source that sets no durability uses `volatile`.
+
 Default to **`reliability:` and `durability:` only** — the only two Corpus B uses. Emit
 `profile:` / `history:` / `depth:` solely when the caller supplies a concrete value.
 

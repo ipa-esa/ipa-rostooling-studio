@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **`collect_deps.py`** warns when more than one `.ros` file in the target folder defines the same package.
+- **`ros-model` skill**: write `durability:` in every custom `qos:` block.
+
 ### Changed
 - **`rosmodel_lint.py` no longer copies the grammar or the validator.** 34 rules that did were retired (`RETIRED_RULES`; table in `scripts/README.md`): the RosTooling language server reports every case of them (`tests/fixtures/server_coverage`), and `--server` asks it (`RM100`). What stays is what the server does not check: provenance, catalogue and subsystem reuse, style, and values that parse but change meaning. `RM033` keeps only its negative-QoS-depth warning and `RM039` only its order warnings. The linter reads the Phase 4 plugin syntax (`pluginbases:`, `implements: <package>.<Base>`, `slots:`) without errors; judging it is the server's.
 - **`ros_plot.py`** reads `slots:` and shows each node's plugins per slot.

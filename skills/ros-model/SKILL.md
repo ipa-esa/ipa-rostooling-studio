@@ -752,6 +752,10 @@ be the reader's only signal that nothing needed it.
 
 ## QoS and types to avoid
 
+Write `durability:` in every custom `qos:` block (any block without a preset `profile:`). The model
+default is `transient_local`, not ROS 2's `volatile`, and a subscriber generated that way receives
+nothing from volatile publishers. A source that sets no durability uses `volatile`.
+
 Prefer the five long-standing QoS fields (`profile`, `history`, `depth`, `reliability`, `durability`);
 set `lease_duration`, `liveliness`, `lifespan` or `deadline` only when the source has them, and never
 drop a value the source carried. Durations are nanosecond strings under ~2.147 s, or `infinite`. Never

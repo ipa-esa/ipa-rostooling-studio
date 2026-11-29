@@ -28,6 +28,7 @@ Usage:
 
 import filecmp
 import os
+import re
 import shutil
 import sys
 
@@ -50,6 +51,21 @@ def _resolve_catalog_file(rel, shared_roots, fallback_root):
         if os.path.isfile(cand):
             return r, cand
     return fallback_root, os.path.join(fallback_root, rel)
+
+
+def duplicate_packages(directory):
+    """{package: [.ros files]} for every package that more than one .ros file of the directory
+    defines. A type of such a package can resolve to either definition."""
+    owners = {}
+    for name in sorted(os.listdir(directory)):
+        if not name.endswith(".ros"):
+            continue
+        with open(os.path.join(directory, name), encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                match = re.match(r"([A-Za-z0-9_]+):\s*(#.*)?$", line)
+                if match and name not in owners.setdefault(match.group(1), []):
+                    owners[match.group(1)].append(name)
+    return {package: files for package, files in owners.items() if len(files) > 1}
 
 
 def collect(model_paths, case_dir):
@@ -171,6 +187,10 @@ def main(argv=None):
               "necessarily empty: %s" % (len(unparseable), ", ".join(unparseable)),
               file=sys.stderr)
         status = 1
+
+    for package, files in sorted(duplicate_packages(case_dir).items()):
+        print("WARNING: package '%s' is defined by more than one file in %s: %s. Keep one "
+              "definition of it." % (package, case_dir, ", ".join(files)), file=sys.stderr)
 
     if not copied:
         print("No catalogue files needed (nothing resolved, or catalogue indexes missing)."
