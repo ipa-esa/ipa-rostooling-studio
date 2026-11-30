@@ -40,6 +40,14 @@ Skipped from vendoring: `BasicSpecs/` (Components/Systems templates) -- confirme
 fictitious-placeholder scaffolds (`my_awesome_pkg`, `awesome_node`) demonstrating DSL syntax, not
 real catalog content.
 
+## Local corrections
+
+Edits to the vendored copy; `scripts/sync_catalogue.sh` overwrites them unless upstream has them.
+
+- `nav2_msgs/sensor_msgs.ros`: 28 single nested fields (`header`, `roi`, `orientation`, ...) were
+  written as arrays, and `Range.variance` was missing. Checked field by field against ROS 2 Jazzy.
+  Other files of `nav2_msgs/` have the same array mistake and are not corrected.
+
 ## Re-syncing
 
 Run `scripts/sync_catalogue.sh` to re-copy from the local `material/code` checkout, diff against

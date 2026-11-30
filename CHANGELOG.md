@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Vendored `sensor_msgs`**: 28 single nested fields are no longer arrays, and `Range.variance` is added.
 - **`collect_deps.py`** warns when more than one `.ros` file in the target folder defines the same package.
 - **`ros-model` skill**: write `durability:` in every custom `qos:` block.
 
