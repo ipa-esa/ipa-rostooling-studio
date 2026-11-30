@@ -8,7 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Models with `@` blocks**: `build_node_index.py` reads them, so `add_provenance.py` and the linter see local nodes in files with `@docker` or `@bt` blocks.
+- **`collect_deps.py`** leaves a package out of a staged `.ros` copy when another staged file defines it and nothing needs this copy's definition.
 - **Vendored `sensor_msgs`**: 28 single nested fields are no longer arrays, and `Range.variance` is added.
+- **`add_provenance.py`** also comments `.ros` field types and one-line `{ type: ... }` blocks.
+- **`extract_docker.py`** reads a Dockerfile above the scanned folder when a compose file's build names it.
 - **`collect_deps.py`** warns when more than one `.ros` file in the target folder defines the same package.
 - **`ros-model` skill**: write `durability:` in every custom `qos:` block.
 

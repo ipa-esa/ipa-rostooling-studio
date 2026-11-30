@@ -26,10 +26,16 @@ import rosmodel_lint as L  # noqa: E402
 
 SKIP_DIRS = {".git", "__pycache__", "node_modules", "build", "install", "log", "src-gen"}
 
-# from: only means a node reference in a .rossystem; type: only a spec reference in a .ros2.
+_TYPE = r"""(?P<q>["']?)(?P<ref>\w+/(?:msg|srv|action)/\w+)(?P=q)(?:\[(?:<=)?\d*\])?"""
+_END = r"""[ \t]*(?P<eol>\r?\n?)$"""
+
+# from: only means a node reference in a .rossystem; type: only a spec reference in a .ros2, where
+# it may sit in a one-line `{ type: ..., ... }` block; a .ros field starts with its type.
 LINE = {
-    ".rossystem": re.compile(r"""^(?P<head>\s*from:\s*(?P<q>["']?)(?P<ref>[\w]+\.[\w/]+)(?P=q))[ \t]*(?P<eol>\r?\n?)$"""),
-    ".ros2": re.compile(r"""^(?P<head>\s*type:\s*(?P<q>["']?)(?P<ref>\w+/(?:msg|srv|action)/\w+)(?P=q)(?:\[(?:<=)?\d*\])?)[ \t]*(?P<eol>\r?\n?)$"""),
+    ".rossystem": [re.compile(r"""^(?P<head>\s*from:\s*(?P<q>["']?)(?P<ref>[\w]+\.[\w/]+)(?P=q))""" + _END)],
+    ".ros2": [re.compile(r"^(?P<head>\s*type:\s*" + _TYPE + ")" + _END),
+              re.compile(r"^(?P<head>[^#]*\{[^#]*?\btype:\s*" + _TYPE + r"[^#]*\})" + _END)],
+    ".ros": [re.compile(r"^(?P<head>\s*" + _TYPE + r"\s+\w+)" + _END)],
 }
 
 
@@ -81,7 +87,12 @@ def is_copy(path, ext, entry):
         with open(path, encoding="utf-8-sig", errors="replace") as mine, \
                 open(os.path.join(root, entry["file"]), encoding="utf-8-sig",
                      errors="replace") as theirs:
-            return without_comments(mine.read()) == without_comments(theirs.read())
+            mine, theirs = mine.read(), theirs.read()
+            if without_comments(mine) == without_comments(theirs):
+                return True
+            # collect_deps.py leaves out packages another staged file defines
+            return ext != ".rossystem" and collect_deps.is_trimmed_copy(
+                "\n".join(without_comments(mine)), "\n".join(without_comments(theirs)))
     except OSError:
         return False
 
@@ -102,9 +113,9 @@ def comment_for(ref, ext, model_dir, local, catalogue):
 def process(model, workspace, check):
     """(changed line numbers, unresolved (line, ref)) for one model file."""
     ext = os.path.splitext(model)[1]
-    pattern = LINE.get(ext)
-    if pattern is None:
-        raise SystemExit("%s: expected a .ros2 or .rossystem file" % model)
+    patterns = LINE.get(ext)
+    if patterns is None:
+        raise SystemExit("%s: expected a .ros, .ros2 or .rossystem file" % model)
     model_dir = os.path.dirname(os.path.abspath(model))
     local = local_index(os.path.abspath(workspace or model_dir))
     catalogue = (L.load_node_index() if ext == ".rossystem" else L.load_type_index()) or {}
@@ -112,9 +123,12 @@ def process(model, workspace, check):
         lines = fh.read().decode("utf-8").splitlines(True)
     changed, unresolved = [], []
     for number, line in enumerate(lines, 1):
-        match = pattern.match(line)
+        match = next(filter(None, (pattern.match(line) for pattern in patterns)), None)
         if not match:
             continue
+        own = local[1].get(match.group("ref"))
+        if own is not None and os.path.samefile(own, model):
+            continue  # a type of the file itself needs no pointer
         note = comment_for(match.group("ref"), ext, model_dir, local, catalogue)
         if note is None:
             unresolved.append((number, match.group("ref")))

@@ -19,7 +19,9 @@ list, with its default when it has one. A command that is not recognisably `ros2
 `unresolved` note -- never a guess. Parameter values from `-p k:=v` are kept as the literal text.
 
 Output is deterministic: paths are relative to <root-dir> with `/`, sorted; keys are sorted; no
-timestamps. Skipped directories: .git, build, install, log, node_modules.
+timestamps. Skipped directories: .git, build, install, log, node_modules. A Dockerfile above
+<root-dir> is read only when a compose file's build names it. Scripts a container runs (an
+entrypoint .sh) are not followed, so their ros2 commands stay unrecognised.
 
 Usage:
     python3 extract_docker.py <root-dir> [-o OUT.json]
@@ -500,7 +502,7 @@ def parse_include(value):
     return out
 
 
-def build_service(name, svc, compose_dir, dockerfile_paths):
+def build_service(name, svc, compose_dir, dockerfile_paths, read_outside=lambda path: False):
     if not isinstance(svc, dict):
         svc = {}
     unresolved = []
@@ -553,7 +555,7 @@ def build_service(name, svc, compose_dir, dockerfile_paths):
         df = build["dockerfile"] or "Dockerfile"
         if "$" not in df:
             cand = posixpath.normpath(posixpath.join(ctx, df))
-            if cand in dockerfile_paths:
+            if cand in dockerfile_paths or (cand.startswith("../") and read_outside(cand)):
                 ref = cand
             else:
                 unresolved.append("dockerfile %s not among scanned files" % cand)
@@ -610,6 +612,16 @@ def scan(root):
             warnings.append("%s: cannot read Dockerfile: %s" % (rel, exc))
 
     docker_set = {d["path"] for d in docker_out}
+
+    def read_outside(rel):
+        """Add a Dockerfile above <root-dir> that a compose file names; True when it is read."""
+        try:
+            docker_out.append(parse_dockerfile(read_text(root, rel), rel))
+        except (OSError, UnicodeDecodeError):
+            return False
+        docker_set.add(rel)
+        return True
+
     seen = {}
     for rel in compose_paths:
         try:
@@ -629,7 +641,7 @@ def scan(root):
         cdir = posixpath.dirname(rel) or "."
         services = data.get("services")
         services = services if isinstance(services, dict) else {}
-        svc_out = [build_service(str(n), services[n], cdir, docker_set)
+        svc_out = [build_service(str(n), services[n], cdir, docker_set, read_outside)
                    for n in sorted(services, key=str)]
         for s in svc_out:
             seen.setdefault(s["name"], []).append(rel)

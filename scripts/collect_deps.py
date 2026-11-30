@@ -35,6 +35,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rosmodel_lint import (  # noqa: E402
     Linter,
+    load_type_index,
     resolve_shared_node_roots,
     resolve_shared_type_roots,
 )
@@ -66,6 +67,72 @@ def duplicate_packages(directory):
                 if match and name not in owners.setdefault(match.group(1), []):
                     owners[match.group(1)].append(name)
     return {package: files for package, files in owners.items() if len(files) > 1}
+
+
+def package_blocks(text):
+    """(text before the first package, {package: its block}) of a .ros file."""
+    preamble, blocks, current = [], {}, None
+    for line in text.splitlines(True):
+        match = re.match(r"([A-Za-z0-9_]+):\s*(#.*)?$", line.rstrip("\r\n"))
+        if match:
+            current = match.group(1)
+            blocks[current] = ""
+        if current is None:
+            preamble.append(line)
+        else:
+            blocks[current] += line
+    return "".join(preamble), blocks
+
+
+def is_trimmed_copy(mine, theirs):
+    """True when mine is theirs with some whole packages left out (what trim_duplicates writes)."""
+    my_head, my_blocks = package_blocks(mine)
+    their_head, their_blocks = package_blocks(theirs)
+    return (bool(my_blocks) and my_head == their_head
+            and all(name in their_blocks and block.rstrip() == their_blocks[name].rstrip()
+                    for name, block in my_blocks.items()))
+
+
+def trim_duplicates(staged, model_paths):
+    """Leave a package out of a staged .ros copy when another staged file defines it too and no
+    reference needs this copy's definition. The catalogue bundles overlap (basic_msgs/
+    common_msgs.ros and nav2_msgs/sensor_msgs.ros both define sensor_msgs); staging both would
+    define the package twice. staged: {path of a copy made by this run: catalogue-relative file}.
+    A reference needs the file the type index names for it, which is where the linter resolves it.
+    """
+    index = load_type_index() or {}
+    contents = {}
+    for path in staged:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            contents[path] = package_blocks(handle.read())
+    defined = [name for _, blocks in contents.values() for name in blocks]
+    pending = []  # text that can refer to a type: the models and the blocks that stay
+    for path in model_paths:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            pending.append(handle.read())
+    pending += [block for _, blocks in contents.values() for name, block in blocks.items()
+                if defined.count(name) == 1]
+    needed = set()  # (package, catalogue file)
+    while pending:
+        for ref in re.findall(r"\b(\w+/(?:msg|srv|action)/\w+)", pending.pop()):
+            if ref not in index or (ref.split("/")[0], index[ref]["file"]) in needed:
+                continue
+            package, rel = ref.split("/")[0], index[ref]["file"]
+            needed.add((package, rel))
+            # A package defined twice counts only once something needs this definition
+            pending += [blocks[package] for path, (_, blocks) in contents.items()
+                        if staged[path] == rel and package in blocks and defined.count(package) > 1]
+    for path, (preamble, blocks) in sorted(contents.items()):
+        others = {name for other, (_, theirs) in contents.items() if other != path
+                  for name in theirs}
+        omit = [name for name in blocks
+                if name in others and (name, staged[path]) not in needed]
+        if not omit or len(omit) == len(blocks):
+            continue
+        for name in omit:
+            del blocks[name]
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(preamble + "".join(blocks.values()))
 
 
 def collect(model_paths, case_dir):
@@ -118,17 +185,27 @@ def collect(model_paths, case_dir):
     copied = []
     claimed = {}  # basename -> (root, rel) that already claimed it, for collision detection
 
+    staged_types = {}  # path of a .ros copy made or refreshed by this run -> catalogue file
+
     def stage(root, rel, kind):
         basename = os.path.basename(rel)
         src = os.path.join(root, rel)
         dst = os.path.join(case_dir, basename)
         if basename in preexisting:
+            if kind == "type" and os.path.isfile(dst) and not filecmp.cmp(src, dst, shallow=False):
+                with open(src, encoding="utf-8", errors="replace") as theirs, \
+                        open(dst, encoding="utf-8", errors="replace") as mine:
+                    trimmed = is_trimmed_copy(mine.read(), theirs.read())
+                if trimmed:  # restore it; what is left out is decided again below
+                    shutil.copyfile(src, dst)
             if os.path.isfile(dst) and filecmp.cmp(src, dst, shallow=False):
                 # Byte-identical to what we'd stage -- almost certainly this same catalogue
                 # file left over from a prior run of this script. Nothing to do, and nothing
                 # to warn about; re-running this script must stay idempotent.
                 claimed[basename] = (root, rel)
                 copied.append((kind, rel, dst))
+                if kind == "type":
+                    staged_types[dst] = rel
                 return
             print("WARNING: '%s' already exists in %s with DIFFERENT content than the "
                   "catalogue file %s -- NOT overwritten. That's either a real project file "
@@ -153,6 +230,8 @@ def collect(model_paths, case_dir):
         claimed[basename] = (root, rel)
         shutil.copyfile(src, dst)
         copied.append((kind, rel, dst))
+        if kind == "type":
+            staged_types[dst] = rel
 
     for rel in sorted(type_files):
         root_used, _ = _resolve_catalog_file(rel, shared_type_roots, TYPE_CATALOG_ROOT)
@@ -162,6 +241,8 @@ def collect(model_paths, case_dir):
         kind = "system" if rel.endswith(".rossystem") else "node"
         root_used, _ = _resolve_catalog_file(rel, shared_node_roots, NODE_CATALOG_ROOT)
         stage(root_used, rel, kind)
+
+    trim_duplicates(staged_types, model_paths)
 
     return copied, unparseable
 
