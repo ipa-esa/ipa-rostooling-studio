@@ -236,7 +236,8 @@ Each tool's arguments are in its MCP description; read them there. Which tool do
 | `.ros` specs | `ros_add_spec` (creates the file) |
 | `.ros2` packages | `ros2_add_artifact` (creates the file), `ros2_add_interface`, `ros2_add_parameter`, `ros2_set_qos`, `ros2_set_property`, `ros2_remove_element` |
 | `.ros2` plugin libraries | `ros2_add_plugin_base`, `ros2_add_plugin`, `ros2_add_plugin_slot` |
-| `.rossystem` | `ros_add_node` (creates the file), `ros_add_subsystem`, `ros_attach_plugins`, `ros_set_system_property`, `ros_auto_connect`, `ros_connect_interfaces`, `ros_set_parameter`, `ros_add_process`, `ros_remove_element` |
+| `.rossystem` | `ros_add_node` (creates the file), `ros_add_subsystem`, `ros_attach_plugins`, `ros_set_system_property`, `ros_auto_connect`, `ros_connect_interfaces`, `ros_set_parameter`, `ros_add_interface`, `ros_add_process`, `ros_remove_element` |
+| Several edits in one call | `ros_batch` (runs editing tools in order, short replies, stops at the first failure; not atomic) |
 | Check and view | `validate_ros_model`, `export_system_diagram` (SVG plus a summary of nodes, interfaces, connections, processes) |
 | Generate and build | `list_ros2_distros`, `generate_ros2_wrappers`, `generate_rossystem_code`, `generate_plugin_outputs`, `build_ros2_package` |
 | Extension blocks | `ros_list_plugins`, `ros_get_extension_block`, `ros_set_extension_block` |

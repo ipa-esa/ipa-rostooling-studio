@@ -20,7 +20,8 @@ silently corrupt a model, not a substitute for reading the specification.
   `ros2_add_interface`, `ros2_add_parameter`, `ros2_set_qos`, `ros2_set_property`, and `ros2_remove_element`.
 - For `.rossystem` compositions: use `ros_add_node` (supports `from_file` and `plugins`), `ros_add_subsystem`,
   `ros_set_system_property`, `ros_auto_connect`, `ros_connect_interfaces`, `ros_set_parameter`,
-  `ros_add_process`, `ros_remove_element`, and `export_system_diagram`.
+  `ros_add_interface`, `ros_add_process`, `ros_remove_element`, and `export_system_diagram`.
+- Several edits at once: `ros_batch` runs them in order with short replies. It is not atomic.
 - Wire connections with `ros_auto_connect`, never by matching names yourself: dry run, apply the
   preselected candidates, decide only the receivers left ambiguous (with a stated reason, or leave
   them open), then apply in one call. `ros_connect_interfaces` only for a connection the dry run
