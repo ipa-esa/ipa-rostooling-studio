@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pytest suite for lifecycle node extraction, active_in states, and scoped rossystem connections."""
 
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -124,52 +125,24 @@ class PyManagedNode(LifecycleNode):
     assert not errors, f"Emitted python lifecycle model has lint errors: {errors}"
 
 
-def test_linter_lifecycle_validation(tmp_path):
-    # 1. active_in on a non-lifecycle node is rejected (RM036)
-    bad_ros2 = tmp_path / "bad_active_in.ros2"
-    bad_ros2.write_text("""bad_pkg:
+def test_linter_accepts_a_valid_lifecycle_node(tmp_path):
+    # Lifecycle mistakes (active_in on a plain node, an unknown state, a quoted 'true') are the
+    # language server's to report; see tests/fixtures/server_coverage/RM03*-*lifecycle*.
+    good = tmp_path / "good_lifecycle.ros2"
+    good.write_text("""good_pkg:
   artifacts:
-    bad_node:
-      node: bad_node
+    good_node:
+      node: good_node
+      lifecycle: true
       publishers:
         'chatter':
           type: 'std_msgs/msg/String'
           active_in: [Active]
 """)
-    linter = rosmodel_lint.Linter(str(bad_ros2))
+    linter = rosmodel_lint.Linter(str(good))
     linter.run()
-    rm036 = [f for f in linter.findings if f.rule == "RM036" and "active_in" in f.message]
-    assert rm036, "active_in on non-lifecycle node must trigger RM036"
-
-    # 2. invalid lifecycle state is rejected (RM033)
-    bad_state = tmp_path / "bad_state.ros2"
-    bad_state.write_text("""bad_pkg:
-  artifacts:
-    bad_node:
-      node: bad_node
-      lifecycle: true
-      publishers:
-        'chatter':
-          type: 'std_msgs/msg/String'
-          active_in: [InvalidState]
-""")
-    linter = rosmodel_lint.Linter(str(bad_state))
-    linter.run()
-    rm033 = [f for f in linter.findings if f.rule == "RM033" and "InvalidState" in f.message]
-    assert rm033, "invalid lifecycle state must trigger RM033"
-
-    # 3. quoted lifecycle value is rejected (RM033)
-    quoted_lc = tmp_path / "quoted_lc.ros2"
-    quoted_lc.write_text("""bad_pkg:
-  artifacts:
-    bad_node:
-      node: bad_node
-      lifecycle: "true"
-""")
-    linter = rosmodel_lint.Linter(str(quoted_lc))
-    linter.run()
-    rm033 = [f for f in linter.findings if f.rule == "RM033" and "quoted" in f.message]
-    assert rm033, "quoted lifecycle value must trigger RM033"
+    errors = [f for f in linter.findings if f.severity == rosmodel_lint.ERROR]
+    assert not errors, errors
 
 
 def test_scoped_connections_and_candidates():
@@ -303,36 +276,9 @@ def test_linter_semicolon_connections(tmp_path):
     errors = [f for f in linter.findings if f.severity == rosmodel_lint.ERROR]
     assert not errors, f"Semicolon connection formats produced errors: {errors}"
 
-    # Also test error cases
-    bad_sys = tmp_path / "bad_semicolon_test.rossystem"
-    bad_sys.write_text("""bad_semicolon_test:
-  fromFile: "test/launch/test.launch.py"  # caller-supplied
-  nodes:
-    "slam":
-      from: "slam_pkg.slam_node"  # project-local
-      interfaces:
-        - "map": pub-> "slam_art::map"
-    "nav2":
-      from: "nav2_pkg.nav2_node"  # project-local
-      interfaces:
-        - "map": sub-> "nav2_art::map"
-  connections:
-    - [nav2.map; slam.map] # reverse direction
-    - [slam.unknown; nav2.map] # nonexistent
-    - [slam.map; nav2.map; extra] # 3 elements
-""")
-
-    linter_bad = rosmodel_lint.Linter(str(bad_sys))
-    linter_bad.run()
-    bad_errors = [f for f in linter_bad.findings if f.severity == rosmodel_lint.ERROR]
-    assert len(bad_errors) == 3, f"Expected 3 errors, got: {bad_errors}"
-    rules = [f.rule for f in bad_errors]
-    assert "RM051" in rules, "Reverse direction must trigger RM051"
-    assert "RM050" in rules, "Nonexistent endpoint must trigger RM050"
-    assert "RM060" in rules, "3-element connection must trigger RM060"
 
 
-def test_linter_subsystem_connection_and_rm053_silencing(tmp_path):
+def test_linter_subsystem_connection(tmp_path):
     # Sibling subsystem file
     subsys_file = tmp_path / "sub_cell.rossystem"
     subsys_file.write_text("""sub_cell:
@@ -362,17 +308,172 @@ def test_linter_subsystem_connection_and_rm053_silencing(tmp_path):
     linter.run()
     errors = [f for f in linter.findings if f.severity == rosmodel_lint.ERROR]
     assert not errors, f"Subsystem connection produced errors: {errors}"
-    rm053_findings = [f for f in linter.findings if f.rule == "RM053"]
-    assert not rm053_findings, "RM053 must stay quiet for launch generator system"
 
-    # Verify RM053 still warns when no marker or launch file exists
-    plain_sys = tmp_path / "plain_system.rossystem"
-    plain_sys.write_text("""plain_system:
-  nodes:
-    "solo":
-      from: "solo_pkg.solo"  # project-local
+
+def test_plugin_bases_slots_and_attachments_lint_and_plot(tmp_path):
+    """Phase 4 plugin syntax: bases declare class/header/loader, plugins name a base with
+    'implements: <package>.<Base>', slots own their parameter, and a system attaches plugins
+    per slot under 'slots:'."""
+    import ros_plot
+
+    plug_ros2 = tmp_path / "planner_plugins.ros2"
+    plug_ros2.write_text("""planner_plugins:
+  pluginbases:
+    GlobalPlanner:
+      class: "nav2_core::GlobalPlanner"
+      header: "nav2_core/global_planner.hpp"
+      loader: pluginlib
+    LeafBase:
+      class: "custom_core::LeafBase"
+      header: "custom_core/leaf_base.hpp"
+      loader: pluginlib
+  artifacts:
+    straight_line_lib:
+      plugins:
+        StraightLine:
+          implements: planner_plugins.GlobalPlanner
+          publishers:
+            debug_plan:
+              type: "std_msgs/msg/String"
+        Smooth:
+          implements: planner_plugins.GlobalPlanner
+    leaf_lib:
+      plugins:
+        DockLeaf:
+          implements: planner_plugins.LeafBase
 """)
-    linter_plain = rosmodel_lint.Linter(str(plain_sys))
-    linter_plain.run()
-    plain_rm053 = [f for f in linter_plain.findings if f.rule == "RM053"]
-    assert len(plain_rm053) == 1, "RM053 must fire when fromFile is absent and not a generator"
+    p_linter = rosmodel_lint.Linter(str(plug_ros2))
+    p_linter.run()
+    p_errors = [f for f in p_linter.findings if f.severity == rosmodel_lint.ERROR]
+    assert not p_errors, f"Node-less plugin library had lint errors: {p_errors}"
+
+    host_ros2 = tmp_path / "planner_host.ros2"
+    host_ros2.write_text("""planner_host:
+  artifacts:
+    planner_server:
+      node: planner_server
+      pluginslots:
+        global_planner:
+          base: planner_plugins.GlobalPlanner
+          parameter: planner_plugin
+          default: planner_plugins.StraightLine
+        leaves:
+          base: planner_plugins.LeafBase
+          parameter: leaf_libraries
+          format: library
+          multiple: true
+""")
+    h_linter = rosmodel_lint.Linter(str(host_ros2))
+    h_linter.run()
+    h_errors = [f for f in h_linter.findings if f.severity == rosmodel_lint.ERROR]
+    assert not h_errors, f"Host pluginslot model had lint errors: {h_errors}"
+
+    sys_file = tmp_path / "plug_app.rossystem"
+    sys_file.write_text("""plug_app:
+  fromFile: "plug_bringup/launch/app.launch.py"  # caller-supplied
+  nodes:
+    "host":
+      from: "planner_host.planner_server"  # project-local
+      slots:
+        global_planner: [planner_plugins.Smooth]
+        leaves: [planner_plugins.DockLeaf]
+""")
+    s_linter = rosmodel_lint.Linter(str(sys_file))
+    s_linter.run()
+    s_errors = [f for f in s_linter.findings if f.severity == rosmodel_lint.ERROR]
+    assert not s_errors, f"System with slot attachments had lint errors: {s_errors}"
+
+    model = ros_plot.extract_model(str(sys_file))
+    assert model["nodes"][0]["slots"] == [
+        {"slot": "global_planner", "plugins": ["planner_plugins.Smooth"]},
+        {"slot": "leaves", "plugins": ["planner_plugins.DockLeaf"]},
+    ]
+    assert model["nodes"][0]["plugins"] == ["planner_plugins.Smooth", "planner_plugins.DockLeaf"]
+    html = ros_plot.render_html([model])
+    assert "planner_plugins.Smooth" in html
+
+
+PHASE4_CASES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "plugins_phase4")
+
+
+def test_linter_never_rejects_plugin_syntax_the_server_accepts():
+    """Every file in fixtures/plugins_phase4 was run through the real language server
+    (tests/oracle/ask_oracle.py); expected.json records whether it reported errors. Judging the
+    plugin syntax is the server's job; the linter must not raise an error on a file it accepts."""
+    with open(os.path.join(PHASE4_CASES, "expected.json")) as fh:
+        expected = json.load(fh)
+    false_alarms = []
+    for case, files in sorted(expected["verdicts"].items()):
+        for name, rejected in files.items():
+            if rejected:
+                continue
+            linter = rosmodel_lint.Linter(os.path.join(PHASE4_CASES, case, name))
+            linter.run()
+            errors = [(f.rule, f.message) for f in linter.findings if f.severity == rosmodel_lint.ERROR]
+            if errors:
+                false_alarms.append((case, name, errors))
+    assert not false_alarms, false_alarms
+
+
+def test_phase2_extension_blocks_lint_and_plot(tmp_path):
+    import ros_plot
+
+    ext_ros2 = tmp_path / "ext_node.ros2"
+    ext_ros2.write_text("""ext_node:
+  artifacts:
+    app_bin:
+      node: app_node
+      publishers:
+        heartbeat:
+          type: "std_msgs/msg/String"
+      parameters:
+        rate_hz:
+          type: Integer
+          default: 10
+      @audit:
+        channel: "main"
+        out_port: pub->heartbeat
+        rate_param: param->rate_hz
+    ext_lib:
+      plugins:
+        CustomExt:
+          implements: ext_node.ExtBase
+          @audit:
+            channel: "plugin"
+  pluginbases:
+    ExtBase:
+      class: "ext_node::ExtBase"
+      header: "ext_node/ext_base.hpp"
+      loader: pluginlib
+""")
+    r2_linter = rosmodel_lint.Linter(str(ext_ros2))
+    r2_linter.run()
+    r2_errors = [f for f in r2_linter.findings if f.severity == rosmodel_lint.ERROR]
+    assert not r2_errors, f"Valid .ros2 with @ blocks had lint errors: {r2_errors}"
+
+    ext_sys = tmp_path / "ext_sys.rossystem"
+    ext_sys.write_text("""ext_sys:
+  fromFile: "ext_bringup/launch/app.launch.py"  # caller-supplied
+  nodes:
+    "app":
+      from: "ext_node.app_node"  # project-local
+      interfaces:
+        - "heartbeat": pub-> "app_bin::heartbeat"
+          @iface_ext:
+            qos_tag: "fast"
+      @audit:
+        channel: "sys_override"
+        out_port: pub->heartbeat
+  @sys_meta:
+    revision: 2
+""")
+    s_linter = rosmodel_lint.Linter(str(ext_sys))
+    s_linter.run()
+    s_errors = [f for f in s_linter.findings if f.severity == rosmodel_lint.ERROR]
+    assert not s_errors, f"Valid .rossystem with @ blocks had lint errors: {s_errors}"
+
+    model = ros_plot.extract_model(str(ext_sys))
+    assert any(e["name"] == "@sys_meta" for e in model["extensions"]), model["extensions"]
+    assert any(e["name"] == "@audit" for e in model["nodes"][0]["extensions"]), model["nodes"][0]["extensions"]
+    html = ros_plot.render_html([model])
+    assert "@audit" in html

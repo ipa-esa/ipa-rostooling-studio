@@ -1,0 +1,242 @@
+{
+  "about": "One minimal case per rosmodel_lint rule that copies a grammar or validator rule (plan tab 'rosmodel_lint cut', step 0). Each case is base/ with one mutation (make_cases.py); case.json names the rule and the file. 'server' is what the real language server reported in that file (ERROR, WARNING, or null for nothing), recorded 2026-11-23 with the RosTooling_Extension server jar built from RosTooling commit 9f781be8 (cases named <rule>-<check> added 2026-11-23 in step 2; RM053 and RM058 rechecked with df327891, which adds the duplicate-interface-name check), no language plugins enabled. Refresh: python3 tests/oracle/ask_oracle.py --jar <server jar> --results <out.json> tests/fixtures/server_coverage/* RM075 now probes a bounded string (string<=10), 2026-11-24: float64[3] is valid with a RosTooling build that has SizedArray; the message was recorded with the 2.5.0 server jar, a newer build reads '<=' as one keyword.",
+  "cases": {
+    "RM010": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "The name of a package has to follow the ROS naming conventions: Capital letters are not allowed"
+    },
+    "RM011": {
+      "file": "probe_pkg.ros2",
+      "server": "WARNING",
+      "server_message": "The name of a artifact should follow the ROS naming conventions: Capital letters are not recommended"
+    },
+    "RM012": {
+      "file": "probe_pkg.ros2",
+      "server": "WARNING",
+      "server_message": "The name of a node should follow the ROS naming conventions: Capital letters are not recommended"
+    },
+    "RM013": {
+      "file": "probe_pkg.ros2",
+      "server": "WARNING",
+      "server_message": "The name of a parameter has to follow the ROS naming conventions: Capital letters are not recommended"
+    },
+    "RM016": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "mismatched input '-e' expecting RULE_END"
+    },
+    "RM020": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "Invalid token probe_msgs/msg/Reading"
+    },
+    "RM021": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input '\"listener\"'"
+    },
+    "RM030": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "mismatched input 'msgs:' expecting RULE_END"
+    },
+    "RM032": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input 'speed'"
+    },
+    "RM033": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input 'sometimes'"
+    },
+    "RM033-bad-block-ref-prefix": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "mismatched input '-' expecting RULE_END"
+    },
+    "RM033-bad-lifecycle-state": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input 'Configuring'"
+    },
+    "RM033-quoted-lifecycle": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "Couldn't convert 'null' to Boolean."
+    },
+    "RM035": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "Durations of lease_duration, lifespan, deadline should be specified as a string of nanoseconds which can convert to int, or as infinite"
+    },
+    "RM035-duration-overflow": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "Durations of lease_duration, lifespan, deadline should be specified as a string of nanoseconds which can convert to int, or as infinite"
+    },
+    "RM036": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "missing RULE_END at 'typo'"
+    },
+    "RM036-active-in-on-plain-node": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "The 'active_in' property can only be specified if the parent node is configured as a lifecycle node ('lifecycle: true')"
+    },
+    "RM036-block-on-nodeless-artifact": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "mismatched input '@' expecting RULE_END"
+    },
+    "RM037": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "mismatched input 'version' expecting RULE_END"
+    },
+    "RM038": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "mismatched input 'interfaces:' expecting 'from:'"
+    },
+    "RM038-system-parameter-without-value": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "mismatched input '' expecting RULE_BEGIN"
+    },
+    "RM039": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "mismatched input 'namespace:' expecting RULE_END"
+    },
+    "RM039-block-before-from": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "mismatched input '@' expecting 'from:'"
+    },
+    "RM041": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input 'Float'"
+    },
+    "RM041-array-without-element": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "mismatched input '' expecting '['"
+    },
+    "RM047": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "Plugin base 'Leaf' uses loader 'bt', which no enabled plugin registers. Known loaders: pluginlib"
+    },
+    "RM048": {
+      "file": "probe_pkg.ros2",
+      "server": "ERROR",
+      "server_message": "PluginSlot 'planner' declares parameter 'rate', which is also listed under the parameters of node 'talker'; remove it there, the slot declares it"
+    },
+    "RM050": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "Couldn't resolve reference to RosInterface 'nope'."
+    },
+    "RM051": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "The type of the interface system.impl.RosInterfaceImpl@2cbe4701 (name: chatter_sub) is not valid, the output port can have only one of the following types [RosPublisherReference, RosServiceServerRefer"
+    },
+    "RM052": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "Path not valid, the format for the FromFile attribute is: \"NameOfThePackage/Path/to/ExecutableLaunchFile.launch.py\""
+    },
+    "RM053": {
+      "file": "probe_sys.rossystem",
+      "server": null,
+      "server_message": null,
+      "note": "The model is valid: without fromFile: the generator writes the bringup package itself. The validator crash the rule warned about was fixed in RosTooling df327891, so the rule has nothing left to report."
+    },
+    "RM054": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "Couldn't resolve reference to Component 'ghost'."
+    },
+    "RM055": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input 'pubx'"
+    },
+    "RM058": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "Node 'talker' declares the interface name 'chatter_pub' more than once; connections refer to interfaces by name, so give each one its own"
+    },
+    "RM060": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input ']'"
+    },
+    "RM070": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "missing ':' at ''"
+    },
+    "RM071": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "missing RULE_END at 'bogus'"
+    },
+    "RM073": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "extraneous input ':' expecting RULE_BEGIN"
+    },
+    "RM073-srv-without-response": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "missing 'response' at ''"
+    },
+    "RM074": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "Couldn't resolve reference to TopicSpec 'float65'."
+    },
+    "RM075": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "no viable alternative at input '<'"
+    },
+    "RM075-sized-array-accepted": {
+      "file": "probe_msgs.ros",
+      "server": null,
+      "server_message": null,
+      "note": "The model is valid: float64[3] is a fixed-size array, accepted by RosTooling with SizedArray (checked 2026-11-24 with a server jar built from it, 0 errors, 0 warnings). The linter must not report it either."
+    },
+    "RM076": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "Couldn't resolve reference to TopicSpec 'probe_msgs/Reading'."
+    },
+    "RM077": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "mismatched input '=' expecting RULE_END"
+    },
+    "RM079": {
+      "file": "probe_msgs.ros",
+      "server": "ERROR",
+      "server_message": "mismatched input '{' expecting ':'"
+    },
+    "RM093": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "mismatched input '[' expecting RULE_BEGIN"
+    },
+    "RM094": {
+      "file": "probe_sys.rossystem",
+      "server": "ERROR",
+      "server_message": "missing EOF at ''"
+    }
+  }
+}

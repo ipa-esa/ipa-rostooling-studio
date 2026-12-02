@@ -35,7 +35,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rosmodel_lint import (  # noqa: E402
     ARROW_ALL, HAVE_YAML, is_mapping, is_scalar, is_sequence, mapping_items, mapping_keys,
-    mapping_get, normalise_bare_subsystems, resolve_shared_node_roots, yaml,
+    mapping_get, normalise_bare_subsystems, normalise_extension_blocks,
+    resolve_shared_node_roots, yaml,
 )
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +60,8 @@ def compose_yaml(path):
     # the index and load_local_system would report the reference unresolved. Same normaliser
     # the linter uses, so the two cannot disagree about what parses.
     text, _ = normalise_bare_subsystems(text)
+    # `@docker:` / `@bt:` keys are RosTooling, not YAML: `@` cannot start a plain scalar.
+    text = normalise_extension_blocks(text)
     try:
         return yaml.compose(text)
     except Exception:

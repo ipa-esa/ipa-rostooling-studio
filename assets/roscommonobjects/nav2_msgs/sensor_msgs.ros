@@ -2,17 +2,17 @@ sensor_msgs:
   msgs:
     PointCloud
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         'geometry_msgs/msg/Point32'[] points
         'sensor_msgs/msg/ChannelFloat32'[] channels
     Joy
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float32[] axes
         int32[] buttons
     LaserScan
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float32 angle_min
         float32 angle_max
         float32 angle_increment
@@ -24,7 +24,7 @@ sensor_msgs:
         float32[] intensities
     CameraInfo
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         uint32 height
         uint32 width
         string distortion_model
@@ -34,18 +34,18 @@ sensor_msgs:
         float64[] p
         uint32 binning_x
         uint32 binning_y
-        'sensor_msgs/msg/RegionOfInterest'[] roi
+        'sensor_msgs/msg/RegionOfInterest' roi
     JoyFeedbackArray
       message
         'sensor_msgs/msg/JoyFeedback'[] array
     TimeReference
       message
-        'std_msgs/msg/Header'[] header
-        'builtin_interfaces/msg/Time'[] time_ref
+        'std_msgs/msg/Header' header
+        'builtin_interfaces/msg/Time' time_ref
         string source
     PointCloud2
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         uint32 height
         uint32 width
         'sensor_msgs/msg/PointField'[] fields
@@ -56,25 +56,25 @@ sensor_msgs:
         bool is_dense
     CompressedImage
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         string format
         uint8[] data
     Imu
       message
-        'std_msgs/msg/Header'[] header
-        'geometry_msgs/msg/Quaternion'[] orientation
+        'std_msgs/msg/Header' header
+        'geometry_msgs/msg/Quaternion' orientation
         float64[] orientation_covariance
-        'geometry_msgs/msg/Vector3'[] angular_velocity
+        'geometry_msgs/msg/Vector3' angular_velocity
         float64[] angular_velocity_covariance
-        'geometry_msgs/msg/Vector3'[] linear_acceleration
+        'geometry_msgs/msg/Vector3' linear_acceleration
         float64[] linear_acceleration_covariance
     LaserEcho
       message
         float32[] echoes
     MagneticField
       message
-        'std_msgs/msg/Header'[] header
-        'geometry_msgs/msg/Vector3'[] magnetic_field
+        'std_msgs/msg/Header' header
+        'geometry_msgs/msg/Vector3' magnetic_field
         float64[] magnetic_field_covariance
     JoyFeedback
       message
@@ -83,22 +83,23 @@ sensor_msgs:
         float32 intensity
     FluidPressure
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float64 fluid_pressure
         float64 variance
     RelativeHumidity
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float64 relative_humidity
         float64 variance
     Range
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         uint8 radiation_type
         float32 field_of_view
         float32 min_range
         float32 max_range
         float32 range
+        float32 variance
     NavSatStatus
       message
         int8 status
@@ -109,14 +110,14 @@ sensor_msgs:
         float32[] values
     JointState
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         string[] name
         float64[] position
         float64[] velocity
         float64[] effort
     Image
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         uint32 height
         uint32 width
         string encoding
@@ -125,15 +126,15 @@ sensor_msgs:
         uint8[] data
     MultiDOFJointState
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         string[] joint_names
         'geometry_msgs/msg/Transform'[] transforms
         'geometry_msgs/msg/Twist'[] twist
         'geometry_msgs/msg/Wrench'[] wrench
     NavSatFix
       message
-        'std_msgs/msg/Header'[] header
-        'sensor_msgs/msg/NavSatStatus'[] status
+        'std_msgs/msg/Header' header
+        'sensor_msgs/msg/NavSatStatus' status
         float64 latitude
         float64 longitude
         float64 altitude
@@ -141,12 +142,12 @@ sensor_msgs:
         uint8 position_covariance_type
     Illuminance
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float64 illuminance
         float64 variance
     Temperature
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float64 temperature
         float64 variance
     PointField
@@ -164,7 +165,7 @@ sensor_msgs:
         bool do_rectify
     BatteryState
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float32 voltage
         float32 temperature
         float32 current
@@ -182,7 +183,7 @@ sensor_msgs:
         string serial_number
     MultiEchoLaserScan
       message
-        'std_msgs/msg/Header'[] header
+        'std_msgs/msg/Header' header
         float32 angle_min
         float32 angle_max
         float32 angle_increment
@@ -196,7 +197,7 @@ sensor_msgs:
   srvs:
     SetCameraInfo
       request
-        'sensor_msgs/msg/CameraInfo'[] camera_info
+        'sensor_msgs/msg/CameraInfo' camera_info
       response
         bool success
         string status_message

@@ -64,13 +64,12 @@ from collections import OrderedDict
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
+import rosmodel_lint as L  # noqa: E402
 from extract_ros2_interfaces import (  # noqa: E402
     find_packages, read_package_xml, wrap_comment, Flag,
 )
 
 PLUGIN_ROOT = os.path.dirname(SCRIPT_DIR)
-NODE_INDEX = os.path.join(PLUGIN_ROOT, "assets", "node_index.json")
-CATALOGUE_ROOT = os.path.join(PLUGIN_ROOT, "assets", "rosmodelscatalog")
 LINTER = os.path.join(SCRIPT_DIR, "rosmodel_lint.py")
 
 # .ros2 block name -> .rossystem arrow prefix
@@ -198,11 +197,8 @@ class ModelIndex(object):
                     parsed = parse_ros2(os.path.join(models_dir, fn))
                     if parsed:
                         self.local[parsed.package] = parsed
-        try:
-            with open(NODE_INDEX, encoding="utf-8") as fh:
-                self.catalogue = json.load(fh).get("nodes", {})
-        except Exception:
-            self.catalogue = {}
+        # the shared catalogue repos and the vendored snapshot, merged as the linter sees them
+        self.catalogue = L.load_node_index() or {}
 
     def resolve_package(self, package, executable=None):
         """-> (Ros2File, source label, note) or (None, None, None).
@@ -228,7 +224,9 @@ class ModelIndex(object):
         if not hits:
             return None, None, None
         key, entry = hits[0]
-        path = os.path.join(CATALOGUE_ROOT, entry["file"])
+        path = L.catalogue_model_path(entry["file"])
+        if path is None:
+            return None, None, None
         if path not in self.cat_files:
             self.cat_files[path] = parse_ros2(path)
         parsed = self.cat_files[path]
@@ -993,7 +991,12 @@ def run_linter(files):
     if not os.path.isfile(LINTER):
         return None
     try:
-        proc = subprocess.run([sys.executable, LINTER, "--json"] + files,
+        # Keep --server off: Phase 2 writes a single draft .rossystem referencing .ros2 node
+        # models held in --models (a sibling or separate directory that is not passed beside
+        # args.out). Asking the language server about the .rossystem alone reports every from:/port
+        # target as an unresolved RM100 ERROR that the extractor cannot fix, plus adds a ~10s JVM
+        # startup per run; final validation runs later via validate_ros_model.
+        proc = subprocess.run([sys.executable, LINTER, "--json", "--server", "off"] + files,
                               capture_output=True, text=True, timeout=180)
         return json.loads(proc.stdout or "{}")
     except Exception as exc:

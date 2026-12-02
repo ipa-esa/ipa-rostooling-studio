@@ -29,7 +29,9 @@ System returns System:
 RosSystem returns System:
     name=EString':'
     BEGIN
-        ('fromFile:' fromFile=EString)?
+        ('fromFile:' fromFile=EString
+            ('launchArguments:' BEGIN launchArguments+=LaunchArgument+ END)?
+        )?
         (
         ('subSystems:'
             BEGIN
@@ -82,81 +84,45 @@ When authoring fresh and the natural system name equals a package named in any `
 the order: `fromFile:` → `subSystems:` → `processes:` → `nodes:` → `parameters:` → `connections:`.
 (`fromFile:` alone is grammar-fixed to come first.)
 
-## 2. `fromFile:` — optional in the grammar, mandatory in practice
-
-`fromFileHelper` is a confirmed live bug. Verbatim:
-
-```xtend
-  @Check
-  def fromFileHelper(System system ) {
-      if (!system.fromFile.empty){
-              info('The format for the FromFile attribute is: "NameOfThePackage/Path/to/ExecutableLaunchFile.launch.py"'
-                  ,null,NOT_IN_THE_SYSTEM)
-      }
-      if (!system.fromFile.toString.contains("/")){
-              error('Path not valid, the format for the FromFile attribute is: "NameOfThePackage/Path/to/ExecutableLaunchFile.launch.py"'
-                  ,null,NOT_IN_THE_SYSTEM)
-      }
-  }
-```
-
-Neither dereference is null-guarded, and `SystemImpl.java:70` sets
-`protected static final String FROM_FILE_EDEFAULT = null;`. So omitting `fromFile:` — which 32 of 52
-corpus models do — throws an NPE out of the `@Check`. Writing `fromFile: ""` skips the NPE but hits
-the unconditional ERROR on the second branch.
-
-**Exactly one input traverses this method cleanly**: a non-empty quoted string containing `/`.
+## 2. `fromFile:` — only for a launch file that exists
 
 ```
-fromFile: "my_pkg/launch/bringup.launch.py"
+('fromFile:' fromFile=EString)?
 ```
 
-Always emit it. The `/` and `.` force the quoting anyway.
+Optional. With it, the system is started by an existing launch file; without it, the generator writes
+the bringup package and launch file. The validator accepts both and only requires a `/` in a
+non-empty value (`"<package>/<path>"`).
 
-### What to write when you do not know the launch file
-
-This field is the one place the skill forces you to produce data you may not have — 32 of 52 corpus
-models omit `fromFile:` entirely, so the common case is that no launch file is known. That collides
-head-on with the anti-invention rule elsewhere in this skill (worked-examples.md §1 step 7: *"Omit
-the block entirely rather than guess"*). The conflict is resolved by a **derivation ladder**, not by
-guessing:
-
-1. **The caller named a launch file** → use it verbatim.
-2. **A file matching `<pkg>/launch/<system>.launch.py` exists on disk** → verify with a `Glob`, then
-   use the real path.
-3. **Otherwise** → emit the sentinel
-
-   ```
-   fromFile: "TODO_PACKAGE/launch/TODO.launch.py"
-   ```
-
-   It contains `/`, so it satisfies `fromFileHelper`'s `contains("/")` check and avoids the NPE,
-   while remaining unmistakably a placeholder.
-
-**Never invent a plausible-looking real path.** `"cs4mt_bringup/launch/manufacturing_tb.launch.py"`
-is worse than the sentinel, not better: it is indistinguishable from a verified path, so it silently
-converts a known-unknown into a false fact. Every regeneration run before 2026-07-21 fabricated one
-of these. **Rung 2 means the launch file itself, found with `Glob` — not a `fromFile:` line seen in
-another model** (a corpus file, a vendored catalogue file, or this plugin's own past output under
-`tests/regenerated/`). A path in one of those is that file's author's claim, not something you
-verified; copying it is rung 3 wearing rung 2's clothes.
-
-Say which rung on the `fromFile:` line itself, with a trailing comment (SKILL.md rule 5):
+Use the caller's value, or a launch file confirmed on disk, and say which on the line:
 
 ```
 fromFile: "ur_bringup/launch/ur5e.launch.py"   # caller-supplied
 fromFile: "ur_bringup/launch/ur5e.launch.py"   # on disk: /abs/path/ur_bringup/launch/ur5e.launch.py
-fromFile: "TODO_PACKAGE/launch/TODO.launch.py"
 ```
 
-The sentinel needs no comment (`RM066` already marks it); `rosmodel_lint.py`'s `RM096` (WARNING)
-flags any other `fromFile:` with no provenance comment.
+Otherwise leave it out. `rosmodel_lint.py` reports `RM066` on a `TODO` placeholder.
 
-Whichever rung you land on, if it is not rung 1 or 2, **report it to the caller** as
-*fromFile: SYNTHESISED — not extracted from the source, supplied only to avoid the fromFileHelper
-NPE* — and if you saw a candidate path somewhere that you correctly rejected as not being rung 1 or
-2 evidence, say where. `rosmodel_lint.py` emits `RM066` (INFO) on any `fromFile:` containing `TODO`,
-so the placeholder stays visible rather than settling in as if it were real.
+### `launchArguments:` — arguments for that launch file
+
+A system with `fromFile:` may state the arguments its launch file is started with, so a wrapper launch
+file that only sets arguments is not needed:
+
+```
+tesseract_server:
+  fromFile: "my_planner/launch/server.launch.py"   # on disk: /abs/path/my_planner/launch/server.launch.py
+  launchArguments:
+    - "xacro_args": "end_effector:=gripper table:=false"
+    - "config_file": "$(find-pkg-share my_robot_config)/config/planner.yaml"
+  nodes:
+    ...
+```
+
+- **Position:** directly after `fromFile:`; without `fromFile:` it is a syntax error. At least one entry.
+- **Entry:** `- "<argument>": "<value>"`. The value is a string; quote it. `$(...)` launch substitutions are evaluated at launch time, with the same checks as in parameter values (§5a). A repeated argument name is an error.
+- **Effect:** when another system includes this one under `subSystems:`, the generated launch file passes the arguments to the include, inside a scoped group so they do not reach later includes. A `parameters:` entry of the including system with the same name as an argument (and as a parameter of a node in this system) is forwarded instead.
+- **Not applied** when you run the launch file in `fromFile:` yourself: this system generates no launch file of its own.
+- **Only what the source states:** take argument names from the launch file's `DeclareLaunchArgument` calls. A name the launch file does not declare has no effect and is not reported.
 
 ## 3. `RosNode`
 
@@ -211,8 +177,8 @@ class RosQNP extends DefaultDeclarativeQualifiedNameProvider{
 `obj.eContainer` is the `Artifact`; `obj.eContainer.eContainer` is the `Package`. **The artifact
 level is skipped entirely.** A `Node`'s qualified name is exactly two segments, package then node.
 This is also why the stock three-segment `package.artifact.node` derivation never applies —
-`RosQNP` overrides it. (`RosSystemScopeProvider.xtend` being an empty class body is irrelevant: the
-*scope provider* is stock, the *name provider* is not.)
+`RosQNP` overrides it. (This is the *name provider*; the scope provider only adds rules for
+connection endpoints, extension references and plugin slots.)
 
 ### The trap: `from:` and the arrow targets use DIFFERENT schemes
 
@@ -457,6 +423,24 @@ RosTooling supports launch-time computed values via standard ROS 2 launch substi
   - A generating system (one that generates an application launch file) has **no `fromFile:`**.
   - Sending-side connection labels must equal the real topic/action names because the generator remaps the receiving side to the sender's label.
 
+#### When plain `xacro` is not enough: a composer executable
+
+`$(command ...)` can run any program that prints the value. When a launch file builds a parameter by
+processing files (adds attributes, injects plugin configuration into URDF/SRDF XML), do not conclude
+that the node needs a `fromFile:` wrapper, and do not inline the result. A small executable in the
+package that owns the node can do the processing and print it:
+
+```
+value: "$(command '$(find-pkg-prefix my_planner)/lib/my_planner/compose_description srdf package://my_robot_config/config/robot.srdf.xacro')"
+```
+
+- The executable is **not** part of RosTooling: it must exist (or you write it in that package, install it to `lib/<package>/`, and say so). Never name one you have not seen or created.
+- It prints only the value on stdout. `$(command ...)` fails the launch when the program writes to stderr; add `'warn'` as the second argument (`$(command '<program>' 'warn')`) if harmless warnings are expected.
+- RosTooling cannot check the computed value.
+
+Choose in this order: plain substitutions, then a composer executable, then a `fromFile:` system
+(with `launchArguments:` when only arguments differ) when the launch file must start the node.
+
 ## 5b. System-level `parameters:` — a different shape entirely
 
 The `System` production (§1) carries its own `('parameters:' BEGIN parameter+=Parameter* END)`.
@@ -512,17 +496,15 @@ RosTopicConnection returns RosTopicConnection:
 ;
 ```
 
-**Emit only `RosSystemConnection`** — `- [label_a , label_b]` referencing local interface labels
+**Emit only `RosSystemConnection`** — `- [label_a , label_b]` or `- [label_a ; label_b]` referencing local interface labels
 (or qualified labels `<node>.<interface>` when multiple nodes declare identical interface names).
 
-Three separate validator methods (`checkIfInterfaceInSystem`, `checkPortPatterns`, `MatchPortMsgs`)
-each open with an unconditional `connection as RosSystemConnectionImpl`. Any `RosConnection` variant
-throws `ClassCastException` in all three. The grammar's own comment concedes the branch is unused.
+The grammar's own comment says the `RosConnection` branch is unused.
 
 ### Scoping and Endpoint Disambiguation
 
 `RosSystemConnection` endpoints (`from` and `to`) reference declared `RosInterface` elements:
-`- [from_endpoint, to_endpoint]`
+`- [from_endpoint, to_endpoint]` or `- [from_endpoint; to_endpoint]` (a trailing semicolon `- [from; to];` is also accepted).
 
 The custom scoping provider (`RosSystemScopeProvider.xtend` and `RosSystemQNP.xtend`) supports two addressing formats:
 
@@ -617,7 +599,7 @@ Four decisions the raw production does not answer, resolved:
 - **Spacing** — `["a", "b"]`, one space after each comma, none inside the brackets.
 
 Every name in `nodes: [...]` **must** also appear as a key in this file's `nodes:` block, or
-`checkIfNodeInSystem` raises an ERROR (`rosmodel_lint.py` mirrors this as `RM054`).
+`checkIfNodeInSystem` raises an ERROR, which `validate_ros_model` reports (and `rosmodel_lint.py --server` as `RM100`).
 
 `subSystems:` — 19 files, but every sampled example is low quality (one indents its reference with a
 tab and leaves it bare). Emit it whenever composition is requested — see SKILL.md §8d — normalised
@@ -626,9 +608,7 @@ to the 2-space ladder, and flag the output as reconstructed rather than copied.
 **Quote the subsystem reference with double quotes**, consistent with §8. Bare is legal —
 `SubSystem: system=[System|EString]` admits a plain `ID` — but the corpus examples that leave it
 bare are defective in other respects and are not a style to follow.
-`checkIfInterfaceInSystem` recurses exactly **one** level and casts each subcomponent unconditionally
-to `RosNode`, so a subsystem containing another subsystem throws `ClassCastException`, and interfaces
-two levels down are silently missing from the membership set. **Keep nesting flat.**
+Subsystems may be nested: interfaces declared two or more levels down are still connectable.
 
 ## 8. Quoting summary
 
@@ -669,7 +649,7 @@ manufacturing_tb:
           value: true
 ```
 
-Deviations to **not** copy: this file has no `fromFile:` (trips the NPE of §2), no `connections:`
+Deviations to **not** copy: this file has no `connections:`
 block at all, and leaves the first node label bare while quoting the other 31.
 
 Note `"kmriiwa/arm/joint_states"` — the interface label is the full topic path, and it appears
@@ -697,7 +677,7 @@ declared `-publisher: pub->`, `subscriber` is the `sub->` label, and `from` is t
 direction.
 
 Everything else is defective and must be normalised: 3-space indents, no space after `-`, bare
-labels, no `fromFile:`, no final newline. See `worked-examples.md` §3 for the corrected emission.
+labels, no final newline. See `worked-examples.md` §3 for the corrected emission.
 
 ### Negative example — `material\code\ros-model-examples\turtlesim\turtlesim_system.rossystem`
 

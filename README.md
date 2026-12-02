@@ -59,6 +59,8 @@ Antigravity's format:
 | `.agents/skills/ros-plot/` | `commands/ros-plot.md` | `${CLAUDE_PLUGIN_ROOT}` (Claude-only) replaced with a workspace-relative path; `allowed-tools:` dropped (not part of Antigravity's schema) |
 | `.agents/skills/update-ros-catalog/` | `commands/update-ros-catalog.md` | the "launch a cheap `Agent` sub-call with `model: haiku`" step, which is Claude Code's own subagent-spawning mechanism, replaced with a plain instruction to fetch the sources directly, plus a separate "Cost note" telling whoever is steering that this task is cheap enough to hand to a smaller model or sub-agent if one is available — not a conditional inside the steps themselves, which an agent has no way to evaluate |
 | `.agents/skills/ros-modeler/` | `agents/ros-modeler.md` | Claude subagent-only frontmatter (`model`, `effort`, `maxTurns`, `tools`, `skills`) dropped — Antigravity skills only take `name`/`description`. Without those fields this skill lost its whole reason to exist as a *separate* thing (a locked-down tool list, a cheaper model, its own context) and its description started overlapping `ros-model`'s enough that Antigravity's auto-discovery could plausibly pick either for the same prompt — so the `description` was narrowed to "pre-flight checklist, use *in addition to* `ros-model`, never instead of it," and the body now opens with an explicit instruction to read `ros-model`'s `SKILL.md` first, rather than asserting it's "preloaded" the way the Claude subagent guaranteed |
+| `.agents/skills/ros-bt/` | (new, no Claude Code counterpart) | behaviour tree workflow for the RosTooling BT plugin |
+| `.agents/skills/ros-docker/` | (new, no Claude Code counterpart) | container workflow for the RosTooling Docker plugin |
 
 Antigravity's `SKILL.md` format (frontmatter `name` + `description`, a `references/`
 subfolder, `$ARGUMENTS` substitution, `/<skill-name>` as an explicit slash command) is the
@@ -70,10 +72,13 @@ still reads the older singular `.agent/skills/`, but new work should target the 
 
 Two things this does **not** cover, on purpose:
 
-- **The auto-lint hook.** In Claude Code, `hooks/hooks.json` fires `rosmodel_lint.py` after
-  every write to a `.ros2`/`.rossystem` file automatically. Antigravity has no equivalent
-  auto-run mechanism, so every ported skill that touches a model file — including `ros-model`
-  itself — now says explicitly to run the linter by hand.
+- **The auto-lint hook.** In Claude Code, `hooks/hooks.json` fires `rosmodel_lint.py --hook`
+  after every write to a `.ros`, `.ros2` or `.rossystem` file automatically: it runs the fast kept
+  rules without starting the JVM language server, blocks on an `ERROR`, and emits a reminder on
+  every model write to run `validate_ros_model` (or `rosmodel_lint.py --server require`).
+  Antigravity has no equivalent auto-run mechanism, so every ported skill that touches a model file
+  — including `ros-model` itself — now says explicitly to run `validate_ros_model` and the linter by
+  hand.
 - **Workflows.** Antigravity has a separate Workflow mechanism (`*.md` files, most resembling
   Claude commands) that is being retired in favor of Skills on 2026-11-01 — so the two
   commands were ported as Skills (above), not Workflows, deliberately.
@@ -102,7 +107,7 @@ this repo is used from Windows too (see below).
 ### ✅ There is a working oracle — use it
 
 `tests/oracle/ask_oracle.py` drives the real RosTooling language servers over stdio and reports
-their diagnostics. All 26 cases<!--@count:oracle_cases--> currently behave as documented; the
+their diagnostics. All 27 cases<!--@count:oracle_cases--> currently behave as documented; the
 rejections are negative controls that confirm the hard exclusions, plus three that settled the
 `from:` reference form. The per-case verdicts live with the runs that produced them, in
 [`tests/oracle/RESULTS.md`](tests/oracle/RESULTS.md).
@@ -191,7 +196,7 @@ reports 19+.
 ```
 .claude-plugin/plugin.json      manifest
 .lsp.json                       ros2 + ros language servers (auto-discovered at plugin root)
-hooks/hooks.json                PostToolUse linter for .ros2 and .rossystem (auto-discovered)
+hooks/hooks.json                PostToolUse kept-rule linter + validate_ros_model reminder (auto-discovered)
 commands/update-ros-catalog.md  slash command: refresh popular-ROS-packages reference (cheap agent)
 commands/ros-plot.md            slash command: render .rossystem models as one interactive HTML file (read-only)
 agents/ros-modeler.md           subagent, preloads the ros-model skill
@@ -205,7 +210,7 @@ skills/ros-model/
   ros-plot/                     mirrors commands/ros-plot.md
   update-ros-catalog/           mirrors commands/update-ros-catalog.md
   ros-modeler/                  mirrors agents/ros-modeler.md
-scripts/rosmodel_lint.py        static linter, 81 rules (.ros / .ros2 / .rossystem)
+scripts/rosmodel_lint.py        static linter, 55 rules: provenance, style, silent corruption; --server adds the language server
 scripts/ros_plot.py             /ros-plot backend: .rossystem -> self-contained interactive HTML (read-only)
 scripts/ros_studio.py           deterministic engine: init (seed) / generate (emit + lint, oracle) / diff
 scripts/_studio_common.py       shared HTML/CSS/JS primitives + emit vocabulary (imported by both ros_plot and ros_studio)
@@ -344,14 +349,24 @@ model means.
 
 ## What the hook can and cannot do
 
-`hooks/hooks.json` runs the linter on every `Write`/`Edit` of a `.ros`, `.ros2` or `.rossystem`
-file.
+`hooks/hooks.json` runs `rosmodel_lint.py --hook` on every `Write`/`Edit` of a `.ros`, `.ros2` or
+`.rossystem` file. It runs **only** the fast kept rules (style, provenance and generator
+compatibility) and **never** starts the JVM language server (~10 s per invocation), so grammar and
+Xtext validation are not checked on edit.
+
+- When an `ERROR` survives the kept rules, the hook prints `{"decision": "block", "reason": "...",
+  "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "..."}}` to force a
+  corrective edit.
+- When no `ERROR` is found, it still prints `hookSpecificOutput.additionalContext` reminding the
+  agent that grammar and Xtext validation were not checked and to run `validate_ros_model` (or
+  `rosmodel_lint.py --server require`) before finishing.
 
 `PostToolUse` fires *after* a tool call succeeds, and the capability table reads
 `PostToolUse | No | Shows stderr to Claude; the tool already ran`. **The file is on disk by the time
 the linter runs.** Returning `{"decision": "block", "reason": "..."}` does not undo the write — it
-blocks further processing and forces a corrective edit. The invariant bought is *"no invalid model
-survives the turn"*, not *"no invalid model is ever written"*.
+blocks further processing and forces a corrective edit. The invariant bought is *"no model with a
+kept-rule ERROR survives the turn without a validation reminder"*, not *"no invalid model is ever
+written"*.
 
 Doing better needs `PreToolUse`, which *can* block — but it would have to lint `tool_input.content`
 before the file exists, and for `Edit` it would have to apply the diff itself to know the post-edit
