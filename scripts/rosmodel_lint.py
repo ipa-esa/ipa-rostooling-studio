@@ -726,6 +726,7 @@ PARAM_TYPES_UNREACHABLE = ["Any", "ParameterAny", "Date", "ParameterDate"]
 # RosSystem.xtext top-level blocks, in the emission profile's order (rule 25).
 ROSSYSTEM_TOP_KEYS = [
     "fromFile",
+    "launchArguments",
     "subSystems",
     "processes",
     "nodes",

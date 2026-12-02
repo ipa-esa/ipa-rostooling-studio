@@ -658,22 +658,6 @@ only what the source states, and let the Pinned-profile exclusion section's defa
 **When the source was extracted (see "Converting real source"), your worklist is exactly the
 script's `# FLAG` comments** — the literal cases are already emitted and cited, so every remaining
 decision is one of the three below. A flag that carries a `CANDIDATES:` line is case 1 with the
-
-### 8f. Launch-time computed parameter values and composition rules
-
-RosTooling supports launch-time computed values via ROS 2 launch substitution strings in `ParameterString` values containing `$(`.
-
-Typical uses:
-- `value: "$(command 'xacro $(find-pkg-share simple_ur_cell_gazebo)/urdf/simple_ur_cell_tesseract.urdf.xacro')"`
-- `value: "$(find-pkg-share tesseract_planning)/task_composer/config/task_composer_plugins.yaml"`
-
-Rules:
-1. **Never inline URDF or SRDF:** Reference them via `$(command 'xacro ...')` or `$(find-pkg-share ...)` to maintain model abstraction.
-2. **String-only in v1:** The parameter must be `type: String`. If assigned to a non-String parameter, a warning is emitted and `value_type=str` is forced.
-3. **Syntax validation:** Parentheses must be balanced, and substitution names must be registered in ROS 2 launch frontend.
-4. **Generating system vs subsystem:**
-   - A generating system (one that generates an application launch file) has **no `fromFile:`**.
-   - Sending-side connection labels must equal the real topic/action names because the generator remaps the receiving side to the sender's label.
 enumeration already computed; confirm it against the source rather than re-deriving it, and note
 that the script only sees the package it was given.
 
@@ -750,6 +734,27 @@ answered by the caller from memory). Anything you would call lower than low is c
 An empty run states so explicitly — `Assumptions & Inferences: none — every emitted construct traced
 to a literal or to an unambiguous local resolution` — never omit the section. Its absence must never
 be the reader's only signal that nothing needed it.
+
+### 8f. Launch-time computed parameter values and composition rules
+
+RosTooling supports launch-time computed values via ROS 2 launch substitution strings in `ParameterString` values containing `$(`.
+
+Typical uses:
+- `value: "$(command 'xacro $(find-pkg-share simple_ur_cell_gazebo)/urdf/simple_ur_cell_tesseract.urdf.xacro')"`
+- `value: "$(find-pkg-share tesseract_planning)/task_composer/config/task_composer_plugins.yaml"`
+
+Rules:
+1. **Never inline URDF or SRDF:** Reference them via `$(command 'xacro ...')` or `$(find-pkg-share ...)` to maintain model abstraction.
+2. **String-only in v1:** The parameter must be `type: String`. If assigned to a non-String parameter, a warning is emitted and `value_type=str` is forced.
+3. **Syntax validation:** Parentheses must be balanced, and substitution names must be registered in ROS 2 launch frontend.
+4. **Generating system vs subsystem:**
+   - A generating system (one that generates an application launch file) has **no `fromFile:`**.
+   - Sending-side connection labels must equal the real topic/action names because the generator remaps the receiving side to the sender's label.
+
+**Processing beyond `xacro`:** `$(command ...)` can call a composer executable in the node's package that
+processes the files and prints the value. A `fromFile:` system can pass arguments to its launch file with
+`launchArguments:`. Syntax and limits of both: `references/rossystem-syntax.md` §2 and §5a. Do not tell
+the user that a `.rossystem` cannot compute parameter values.
 
 ## QoS and types to avoid
 

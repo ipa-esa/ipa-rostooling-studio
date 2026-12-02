@@ -29,7 +29,9 @@ System returns System:
 RosSystem returns System:
     name=EString':'
     BEGIN
-        ('fromFile:' fromFile=EString)?
+        ('fromFile:' fromFile=EString
+            ('launchArguments:' BEGIN launchArguments+=LaunchArgument+ END)?
+        )?
         (
         ('subSystems:'
             BEGIN
@@ -100,6 +102,27 @@ fromFile: "ur_bringup/launch/ur5e.launch.py"   # on disk: /abs/path/ur_bringup/l
 ```
 
 Otherwise leave it out. `rosmodel_lint.py` reports `RM066` on a `TODO` placeholder.
+
+### `launchArguments:` — arguments for that launch file
+
+A system with `fromFile:` may state the arguments its launch file is started with, so a wrapper launch
+file that only sets arguments is not needed:
+
+```
+tesseract_server:
+  fromFile: "my_planner/launch/server.launch.py"   # on disk: /abs/path/my_planner/launch/server.launch.py
+  launchArguments:
+    - "xacro_args": "end_effector:=gripper table:=false"
+    - "config_file": "$(find-pkg-share my_robot_config)/config/planner.yaml"
+  nodes:
+    ...
+```
+
+- **Position:** directly after `fromFile:`; without `fromFile:` it is a syntax error. At least one entry.
+- **Entry:** `- "<argument>": "<value>"`. The value is a string; quote it. `$(...)` launch substitutions are evaluated at launch time, with the same checks as in parameter values (§5a). A repeated argument name is an error.
+- **Effect:** when another system includes this one under `subSystems:`, the generated launch file passes the arguments to the include, inside a scoped group so they do not reach later includes. A `parameters:` entry of the including system with the same name as an argument (and as a parameter of a node in this system) is forwarded instead.
+- **Not applied** when you run the launch file in `fromFile:` yourself: this system generates no launch file of its own.
+- **Only what the source states:** take argument names from the launch file's `DeclareLaunchArgument` calls. A name the launch file does not declare has no effect and is not reported.
 
 ## 3. `RosNode`
 
@@ -399,6 +422,24 @@ RosTooling supports launch-time computed values via standard ROS 2 launch substi
 - **Generating systems vs. subsystems:**
   - A generating system (one that generates an application launch file) has **no `fromFile:`**.
   - Sending-side connection labels must equal the real topic/action names because the generator remaps the receiving side to the sender's label.
+
+#### When plain `xacro` is not enough: a composer executable
+
+`$(command ...)` can run any program that prints the value. When a launch file builds a parameter by
+processing files (adds attributes, injects plugin configuration into URDF/SRDF XML), do not conclude
+that the node needs a `fromFile:` wrapper, and do not inline the result. A small executable in the
+package that owns the node can do the processing and print it:
+
+```
+value: "$(command '$(find-pkg-prefix my_planner)/lib/my_planner/compose_description srdf package://my_robot_config/config/robot.srdf.xacro')"
+```
+
+- The executable is **not** part of RosTooling: it must exist (or you write it in that package, install it to `lib/<package>/`, and say so). Never name one you have not seen or created.
+- It prints only the value on stdout. `$(command ...)` fails the launch when the program writes to stderr; add `'warn'` as the second argument (`$(command '<program>' 'warn')`) if harmless warnings are expected.
+- RosTooling cannot check the computed value.
+
+Choose in this order: plain substitutions, then a composer executable, then a `fromFile:` system
+(with `launchArguments:` when only arguments differ) when the launch file must start the node.
 
 ## 5b. System-level `parameters:` — a different shape entirely
 

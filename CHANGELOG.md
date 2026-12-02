@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`ros-model` skill**: `launchArguments:` on `fromFile:` systems, and the composer-executable pattern for parameter values that need more than `xacro`. `rosmodel_lint.py` knows the order of the new block.
+
 ### Fixed
 - **Models with `@` blocks**: `build_node_index.py` reads them, so `add_provenance.py` and the linter see local nodes in files with `@docker` or `@bt` blocks.
 - **`collect_deps.py`** leaves a package out of a staged `.ros` copy when another staged file defines it and nothing needs this copy's definition.
