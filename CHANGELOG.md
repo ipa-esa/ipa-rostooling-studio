@@ -7,8 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+Released with RosTooling 3.6.0 and the RosTooling extension 2.6.0, which bundles these skills and scripts.
+
 ### Added
 - **`ros-model` skill**: `launchArguments:` on `fromFile:` systems, and the composer-executable pattern for parameter values that need more than `xacro`. `rosmodel_lint.py` knows the order of the new block.
+
+- **`rosmodel_lint.py --server {auto,require,off}`** (default `auto`): asks the real RosTooling language server once per run and reports its diagnostics as `RM100`; a run that did not ask it says so with `RM101` (INFO, WARNING or ERROR by mode). The Java/jar discovery and LSP client moved from `tests/oracle/ask_oracle.py` to `scripts/ros_server.py`, which the oracle CLI now wraps. The hook and the extractors pass `--server off`.
+- `tests/fixtures/server_coverage/`: one case per retired check, with the language server's finding for each.
+- `tests/fixtures/plugins_phase4/`: 27 plugin-syntax cases with the language server's verdicts; a test holds the linter to the same verdicts.
+
+- **`ros-bt` skill**: authoring behaviour trees end to end with the BT plugin, including the underlay from `bt_dependencies.repos` and `rosdep`.
+- **`ros-docker` skill**: running systems in containers with the Docker plugin.
+- **`extract_docker.py`**: a deterministic scanner for compose files and Dockerfiles.
+- **`catalogue_query.py`, `add_provenance.py`, `ros_catalog_sources.py`**: lookups the skills used to do by hand.
+- **Skills** mention `ros_add_interface` and `ros_batch`.
+- **Fixed-size and bounded arrays**: the extractors write `T[N]` and `T[<=N]` fields instead of dropping them; bounded strings are reported.
+
+### Changed
+- **`rosmodel_lint.py` no longer copies the grammar or the validator.** 34 rules that did were retired (`RETIRED_RULES`; table in `scripts/README.md`): the RosTooling language server reports every case of them (`tests/fixtures/server_coverage`), and `--server` asks it (`RM100`). What stays is what the server does not check: provenance, catalogue and subsystem reuse, style, and values that parse but change meaning. `RM033` keeps only its negative-QoS-depth warning and `RM039` only its order warnings. The linter reads the Phase 4 plugin syntax (`pluginbases:`, `implements: <package>.<Base>`, `slots:`) without errors; judging it is the server's.
+- **`ros_plot.py`** reads `slots:` and shows each node's plugins per slot.
+- **Agent skills** (`ros-model`, `ros-modeler`, `ros-system-builder`, `ros-node-developer`) describe the new plugin syntax and the `ros2_add_plugin_base` and `ros_attach_plugins` MCP tools.
+
+- **Skills follow the current tooling**: they never widen sized arrays, drop workarounds for fixed validator crashes, and use the MCP and plugin tools (BT, Docker, `export_system_diagram`, `list_ros2_distros`, `build_ros2_package`). The syntax rules moved to `offline-authoring.md`.
+- **Extractors and the PostToolUse hook** run without the language server; the hook reminds the agent to validate.
 
 ### Fixed
 - **Models with `@` blocks**: `build_node_index.py` reads them, so `add_provenance.py` and the linter see local nodes in files with `@docker` or `@bt` blocks.
@@ -18,16 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`extract_docker.py`** reads a Dockerfile above the scanned folder when a compose file's build names it.
 - **`collect_deps.py`** warns when more than one `.ros` file in the target folder defines the same package.
 - **`ros-model` skill**: write `durability:` in every custom `qos:` block.
-
-### Changed
-- **`rosmodel_lint.py` no longer copies the grammar or the validator.** 34 rules that did were retired (`RETIRED_RULES`; table in `scripts/README.md`): the RosTooling language server reports every case of them (`tests/fixtures/server_coverage`), and `--server` asks it (`RM100`). What stays is what the server does not check: provenance, catalogue and subsystem reuse, style, and values that parse but change meaning. `RM033` keeps only its negative-QoS-depth warning and `RM039` only its order warnings. The linter reads the Phase 4 plugin syntax (`pluginbases:`, `implements: <package>.<Base>`, `slots:`) without errors; judging it is the server's.
-- **`ros_plot.py`** reads `slots:` and shows each node's plugins per slot.
-- **Agent skills** (`ros-model`, `ros-modeler`, `ros-system-builder`, `ros-node-developer`) describe the new plugin syntax and the `ros2_add_plugin_base` and `ros_attach_plugins` MCP tools.
-
-### Added
-- **`rosmodel_lint.py --server {auto,require,off}`** (default `auto`): asks the real RosTooling language server once per run and reports its diagnostics as `RM100`; a run that did not ask it says so with `RM101` (INFO, WARNING or ERROR by mode). The Java/jar discovery and LSP client moved from `tests/oracle/ask_oracle.py` to `scripts/ros_server.py`, which the oracle CLI now wraps. The hook and the extractors pass `--server off`.
-- `tests/fixtures/server_coverage/`: one case per retired check, with the language server's finding for each.
-- `tests/fixtures/plugins_phase4/`: 27 plugin-syntax cases with the language server's verdicts; a test holds the linter to the same verdicts.
 
 ## [0.3.0] - 2026-11-18
 
